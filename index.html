@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Windows 11 Path & File URL Fixer</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #38bdf8; --border: #334155; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 40px 20px; margin: 0; }
+    .container { background: var(--card); padding: 28px; border-radius: 12px; max-width: 650px; width: 100%; border: 1px solid var(--border); box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    h1 { margin-top: 0; font-size: 1.4rem; color: var(--accent); }
+    label { display: block; font-size: 0.85rem; color: #94a3b8; margin: 16px 0 6px; font-weight: 600; }
+    textarea, input { width: 100%; box-sizing: border-box; background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: Consolas, monospace; font-size: 0.95rem; }
+    textarea:focus, input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .row { display: flex; gap: 8px; }
+    button { background: var(--accent); color: #0f172a; border: none; border-radius: 8px; padding: 0 16px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    button:hover { opacity: 0.9; }
+    .btn-clear { background: #334155; color: var(--text); margin-top: 12px; padding: 8px 14px; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Windows 11 Path & File URL Fixer</h1>
+    <label for="raw">Paste Messy Path or URL</label>
+    <textarea id="raw" rows="3" placeholder='e.g. "file:///C://Users//Name/My%20File.pdf"' autofocus></textarea>
+    <button class="btn-clear" onclick="clearAll()">Clear</button>
+
+    <label for="winPath">Clean Windows 11 Path (For File Explorer)</label>
+    <div class="row">
+      <input id="winPath" readonly placeholder="C:\Users\Name\My File.pdf">
+      <button onclick="copyText('winPath', this)">Copy</button>
+    </div>
+
+    <label for="fileUrl">Well-Formed File URL (For Browsers / Links)</label>
+    <div class="row">
+      <input id="fileUrl" readonly placeholder="file:///C:/Users/Name/My%20File.pdf">
+      <button onclick="copyText('fileUrl', this)">Copy</button>
+    </div>
+  </div>
+
+  <script>
+    const rawInput = document.getElementById('raw');
+    const winOut = document.getElementById('winPath');
+    const urlOut = document.getElementById('fileUrl');
+
+    function sanitize(input) {
+      let s = input.trim();
+      if (!s) { winOut.value = ''; urlOut.value = ''; return; }
+
+      // Strip surrounding single or double quotes
+      s = s.replace(/^["']+|["']+$/g, '').trim();
+
+      // Detect UNC network path before normalizing slashes
+      const isUnc = s.startsWith('\\\\') || s.startsWith('//') || /^file:\/\/[^/]/i.test(s);
+
+      // Strip file: protocol prefixes
+      s = s.replace(/^file:\/*/i, '');
+
+      // Decode URI components safely (e.g., %20 -> space)
+      try { s = decodeURIComponent(s); } catch (e) {}
+
+      // Remove leading slash before drive letter (e.g., /C:/ -> C:/)
+      s = s.replace(/^\/+([a-zA-Z]:)/, '$1');
+
+      // Normalize all slashes to single backslashes
+      s = s.replace(/[\\/]+/g, '\\');
+
+      // Re-apply leading double backslash if it was a UNC path
+      if (isUnc && !s.startsWith('\\\\')) {
+        s = '\\\\' + s.replace(/^\\+/, '');
+      }
+
+      winOut.value = s;
+
+      // Build well-formed file:/// URI
+      let forward = s.replace(/\\/g, '/');
+      if (isUnc) {
+        urlOut.value = 'file:' + encodeURI(forward);
+      } else {
+        if (!forward.startsWith('/')) forward = '/' + forward;
+        urlOut.value = 'file://' + encodeURI(forward).replace(/#/g, '%23');
+      }
+    }
+
+    rawInput.addEventListener('input', () => sanitize(rawInput.value));
+
+    function copyText(id, btn) {
+      const el = document.getElementById(id);
+      if (!el.value) return;
+      navigator.clipboard.writeText(el.value);
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = orig, 1200);
+    }
+
+    function clearAll() {
+      rawInput.value = '';
+      winOut.value = '';
+      urlOut.value = '';
+      rawInput.focus();
+    }
+  </script>
+</body>
+</html>
